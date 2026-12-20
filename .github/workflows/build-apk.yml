@@ -90,7 +90,7 @@ jobs:
           GS_PATH="app/google-services.json"
           if [ ! -f "$GS_PATH" ]; then
             if [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
-              printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > "$GS_PATH"
+              printf '%s' "$GOOGLE_SERVICES_JSON_B64" | tr -d '[:space:]' | base64 --decode > "$GS_PATH"
               echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
             elif [ -n "${GOOGLE_SERVICES_JSON_RAW:-}" ]; then
               printf '%s' "$GOOGLE_SERVICES_JSON_RAW" > "$GS_PATH"
@@ -104,11 +104,27 @@ jobs:
             echo "::error::app/google-services.json is empty."
             exit 1
           fi
-          if ! grep -q "com.aistudio.tradewithsudarshan.kprxvm" "$GS_PATH"; then
-            echo "::error::app/google-services.json does not contain package name com.aistudio.tradewithsudarshan.kprxvm."
-            exit 1
-          fi
-          echo "Verified app/google-services.json contains matching applicationId (contents not printed)."
+          python3 - "$GS_PATH" <<'PY'
+          import json, sys
+          target_pkg = "com.aistudio.tradewithsudarshan.kprxvm"
+          with open(sys.argv[1], "r", encoding="utf-8") as f:
+              data = json.load(f)
+          if not data.get("project_info", {}).get("project_id"):
+              raise SystemExit("::error::Missing project_info.project_id in app/google-services.json.")
+          matched = None
+          for c in data.get("client", []):
+              pkg = c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              if pkg == target_pkg:
+                  matched = c
+                  break
+          if matched is None:
+              raise SystemExit(f"::error::No client entry matching {target_pkg} in app/google-services.json.")
+          if not matched.get("api_key"):
+              raise SystemExit("::error::Matched Firebase client entry is missing api_key.")
+          if not any(o.get("client_type") == 3 for o in matched.get("oauth_client", [])):
+              raise SystemExit("::error::Matched Firebase client entry is missing Web OAuth client (client_type=3) for Google Sign-In.")
+          print("Verified app/google-services.json structure and matching applicationId (contents not printed).")
+          PY
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
