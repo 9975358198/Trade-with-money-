@@ -13,7 +13,7 @@ import kotlin.math.sin
 
 object BrandConstants {
     const val APP_NAME = "TRADE WITH SUDARSHAN"
-    const val FOUNDER_NAME = "Aman Soni"
+    const val FOUNDER_NAME = "ABHISHEK"
     const val SUPPORT_PHONE = "+91 8955123624"
     const val SUPPORT_PHONE_DIGITS = "918955123624"
     const val PROPOSED_FUNDING_INR = 5000.0

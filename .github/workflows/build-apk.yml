@@ -81,6 +81,35 @@ jobs:
           fi
           echo "Temporary debug keystore is ready."
 
+      - name: Verify Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON_RAW: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          GS_PATH="app/google-services.json"
+          if [ ! -f "$GS_PATH" ]; then
+            if [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > "$GS_PATH"
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
+            elif [ -n "${GOOGLE_SERVICES_JSON_RAW:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_RAW" > "$GS_PATH"
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            else
+              echo "::error::app/google-services.json is missing from the repository and no GOOGLE_SERVICES_JSON_BASE64 or GOOGLE_SERVICES_JSON secret is configured."
+              exit 1
+            fi
+          fi
+          if [ ! -s "$GS_PATH" ]; then
+            echo "::error::app/google-services.json is empty."
+            exit 1
+          fi
+          if ! grep -q "com.aistudio.tradewithsudarshan.kprxvm" "$GS_PATH"; then
+            echo "::error::app/google-services.json does not contain package name com.aistudio.tradewithsudarshan.kprxvm."
+            exit 1
+          fi
+          echo "Verified app/google-services.json contains matching applicationId (contents not printed)."
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 

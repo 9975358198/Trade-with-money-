@@ -23,11 +23,56 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Verify Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON_RAW: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          GS_PATH="app/google-services.json"
+          if [ ! -f "$GS_PATH" ]; then
+            if [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > "$GS_PATH"
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
+            elif [ -n "${GOOGLE_SERVICES_JSON_RAW:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_RAW" > "$GS_PATH"
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            else
+              echo "::error::app/google-services.json is missing from the repository and no GOOGLE_SERVICES_JSON_BASE64 or GOOGLE_SERVICES_JSON secret is configured."
+              exit 1
+            fi
+          fi
+          if [ ! -s "$GS_PATH" ]; then
+            echo "::error::app/google-services.json is empty."
+            exit 1
+          fi
+          if ! grep -q "com.aistudio.tradewithsudarshan.kprxvm" "$GS_PATH"; then
+            echo "::error::app/google-services.json does not contain package name com.aistudio.tradewithsudarshan.kprxvm."
+            exit 1
+          fi
+          echo "Verified app/google-services.json contains matching applicationId (contents not printed)."
+
+      - name: Ensure temporary debug keystore
+        run: |
+          set -euo pipefail
+          if [ ! -f "./debug.keystore" ]; then
+            "${JAVA_HOME}/bin/keytool" -genkeypair \
+              -keystore ./debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
+          fi
+          test -s "./debug.keystore"
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
 
       - name: Verify APK output
         run: |
