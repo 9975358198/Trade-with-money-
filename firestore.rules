@@ -1,0 +1,320 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-\\.]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email == 'salimmohd07860786@gmail.com')
+      );
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+             data.kycStatus in ['NOT_SUBMITTED', 'PENDING', 'VERIFIED'] &&
+             data.paperCashUsd is number && data.paperCashUsd >= 0 && data.paperCashUsd <= 100000000 &&
+             data.realBalanceInr is number && data.realBalanceInr >= 0 && data.realBalanceInr <= 100000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.exchange is string && data.exchange.size() >= 2 && data.exchange.size() <= 24 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPaperPosition(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.exchange is string && data.exchange.size() >= 2 && data.exchange.size() <= 24 &&
+             data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000 &&
+             data.avgEntryPrice is number && data.avgEntryPrice >= 0 && data.avgEntryPrice <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaperTrade(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.exchange is string && data.exchange.size() >= 2 && data.exchange.size() <= 24 &&
+             data.side in ['BUY', 'SELL'] &&
+             data.orderType in ['MARKET', 'LIMIT'] &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 1000000 &&
+             data.price is number && data.price > 0 && data.price <= 1000000 &&
+             data.totalUsd is number && data.totalUsd > 0 && data.totalUsd <= 100000000 &&
+             data.status == 'FILLED' &&
+             data.mode == 'PAPER' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWithdrawalRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.requestCode is string && data.requestCode.size() >= 6 && data.requestCode.size() <= 40 &&
+             data.amountInr is number && data.amountInr > 0 && data.amountInr <= 10000000 &&
+             (!('payoutNote' in data) || (data.payoutNote is string && data.payoutNote.size() <= 200)) &&
+             data.status in ['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'COMPLETED'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFundingRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 40 &&
+             data.amountInr is number && data.amountInr > 0 && data.amountInr <= 10000000 &&
+             data.channel in ['WHATSAPP_INQUIRY', 'USDT_INFO'] &&
+             data.status in ['INFO_REQUESTED', 'UNDER_REVIEW', 'CONFIRMED', 'REJECTED'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.category in ['GENERAL', 'FUNDING', 'WITHDRAWAL', 'TECHNICAL'] &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+             (!('referenceId' in data) || (data.referenceId is string && data.referenceId.size() <= 64)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetPath is string && data.targetPath.size() >= 1 && data.targetPath.size() <= 160 &&
+             data.details is string && data.details.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.proposedFundingInr is number && data.proposedFundingInr > 0 && data.proposedFundingInr <= 10000000 &&
+             data.marketDataMode in ['DEMO', 'DELAYED', 'UNAVAILABLE'] &&
+             data.realTradingEnabled == false &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins allowlist: server/console managed only
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Users private profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'kycStatus', 'paperCashUsd', 'realBalanceInr', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'country', 'kycStatus', 'paperCashUsd', 'realBalanceInr', 'createdAt', 'updatedAt']) &&
+                       incoming().kycStatus == 'NOT_SUBMITTED' &&
+                       incoming().realBalanceInr == 0 &&
+                       incoming().paperCashUsd == 100000;
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(userId) &&
+                           incoming().realBalanceInr == existing().realBalanceInr &&
+                           incoming().kycStatus == existing().kycStatus &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'country', 'paperCashUsd', 'updatedAt'])) ||
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['kycStatus', 'realBalanceInr', 'displayName', 'phone', 'country', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+
+      // User Watchlist
+      match /watchlist/{symbol} {
+        allow get: if isValidId(userId) && isValidId(symbol) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(symbol) &&
+                         isOwner(userId) &&
+                         isValidWatchlistItem(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'symbol', 'name', 'exchange', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'symbol', 'name', 'exchange', 'createdAt']);
+        allow delete: if isValidId(userId) && isValidId(symbol) && (isOwner(userId) || isAdmin());
+        allow update: if false;
+      }
+
+      // User Paper Positions
+      match /positions/{symbol} {
+        allow get: if isValidId(userId) && isValidId(symbol) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(symbol) &&
+                         isOwner(userId) &&
+                         isValidPaperPosition(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'symbol', 'name', 'exchange', 'quantity', 'avgEntryPrice', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'symbol', 'name', 'exchange', 'quantity', 'avgEntryPrice', 'createdAt', 'updatedAt']);
+        allow update: if isValidId(userId) && isValidId(symbol) &&
+                         isOwner(userId) &&
+                         isValidPaperPosition(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().symbol == existing().symbol &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'avgEntryPrice', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(symbol) && isOwner(userId);
+      }
+
+      // User Paper Trade History (immutable)
+      match /trades/{tradeId} {
+        allow get: if isValidId(userId) && isValidId(tradeId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(tradeId) &&
+                         isOwner(userId) &&
+                         isValidPaperTrade(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'symbol', 'name', 'exchange', 'side', 'orderType', 'quantity', 'price', 'totalUsd', 'status', 'mode', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'symbol', 'name', 'exchange', 'side', 'orderType', 'quantity', 'price', 'totalUsd', 'status', 'mode', 'createdAt']);
+        allow update, delete: if false;
+      }
+    }
+
+    // Withdrawal Requests (top-level for owner-filtered and admin list queries)
+    match /withdrawals/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(requestId) &&
+                       isSignedIn() &&
+                       isValidWithdrawalRequest(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('adminNote' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'requestCode', 'amountInr', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'requestCode', 'amountInr', 'payoutNote', 'status', 'adminNote', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(requestId) &&
+                       isAdmin() &&
+                       isValidWithdrawalRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().requestCode == existing().requestCode &&
+                       incoming().amountInr == existing().amountInr &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Funding Information Requests (never auto-credits money)
+    match /funding_records/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(recordId) &&
+                       isSignedIn() &&
+                       isValidFundingRecord(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'INFO_REQUESTED' &&
+                       incoming().keys().hasAll(['userId', 'referenceCode', 'amountInr', 'channel', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'referenceCode', 'amountInr', 'channel', 'status', 'note', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(recordId) &&
+                       isAdmin() &&
+                       isValidFundingRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().referenceCode == existing().referenceCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Support Tickets
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(ticketId) &&
+                       isSignedIn() &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['userId', 'subject', 'message', 'category', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subject', 'message', 'category', 'status', 'referenceId', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(ticketId) &&
+                       isAdmin() &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Immutable Admin Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) &&
+                       isAdmin() &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'action', 'targetPath', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'action', 'targetPath', 'details', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // Platform Config (realTradingEnabled locked false)
+    match /app_config/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(configId) &&
+                               isAdmin() &&
+                               isValidPlatformConfig(incoming()) &&
+                               incoming().keys().hasAll(['proposedFundingInr', 'marketDataMode', 'realTradingEnabled', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['proposedFundingInr', 'marketDataMode', 'realTradingEnabled', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

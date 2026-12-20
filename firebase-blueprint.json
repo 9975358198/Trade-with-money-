@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with isolated paper trading balance and read-only real wallet balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name of the trader." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "phone": { "type": "string", "description": "Optional contact phone number." },
+        "country": { "type": "string", "description": "Optional country name." },
+        "kycStatus": { "type": "string", "enum": ["NOT_SUBMITTED", "PENDING", "VERIFIED"] },
+        "paperCashUsd": { "type": "number", "description": "Virtual paper trading cash in USD." },
+        "realBalanceInr": { "type": "number", "description": "Confirmed real balance in INR (server/admin managed only)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "email", "kycStatus", "paperCashUsd", "realBalanceInr", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Stock or index symbol saved in a user's watchlist.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "exchange": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "name", "exchange", "createdAt"]
+    },
+    "PaperPosition": {
+      "title": "PaperPosition",
+      "description": "Open virtual paper trading position for a US equity symbol.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "exchange": { "type": "string" },
+        "quantity": { "type": "number" },
+        "avgEntryPrice": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "name", "exchange", "quantity", "avgEntryPrice", "createdAt", "updatedAt"]
+    },
+    "PaperTrade": {
+      "title": "PaperTrade",
+      "description": "Immutable executed virtual paper trade record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "exchange": { "type": "string" },
+        "side": { "type": "string", "enum": ["BUY", "SELL"] },
+        "orderType": { "type": "string", "enum": ["MARKET", "LIMIT"] },
+        "quantity": { "type": "number" },
+        "price": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["FILLED"] },
+        "mode": { "type": "string", "enum": ["PAPER"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "name", "exchange", "side", "orderType", "quantity", "price", "totalUsd", "status", "mode", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "User withdrawal request awaiting authorized provider review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "requestCode": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "payoutNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED", "COMPLETED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "requestCode", "amountInr", "status", "createdAt", "updatedAt"]
+    },
+    "FundingRecord": {
+      "title": "FundingRecord",
+      "description": "Funding information request logged prior to authorized payment provider integration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "channel": { "type": "string", "enum": ["WHATSAPP_INQUIRY", "USDT_INFO"] },
+        "status": { "type": "string", "enum": ["INFO_REQUESTED", "UNDER_REVIEW", "CONFIRMED", "REJECTED"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "referenceCode", "amountInr", "channel", "status", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support inquiry submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["GENERAL", "FUNDING", "WITHDRAWAL", "TECHNICAL"] },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "message", "category", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "action": { "type": "string" },
+        "targetPath": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "targetPath", "details", "createdAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global platform configuration controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "proposedFundingInr": { "type": "number" },
+        "marketDataMode": { "type": "string", "enum": ["DEMO", "DELAYED", "UNAVAILABLE"] },
+        "realTradingEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["proposedFundingInr", "marketDataMode", "realTradingEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": "UserProfile",
+      "description": "Admin role allowlist managed externally in Firebase Console."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private profile and virtual paper cash."
+    },
+    "/users/{userId}/watchlist/{symbol}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "User watchlist symbols."
+    },
+    "/users/{userId}/positions/{symbol}": {
+      "schema": { "$ref": "#/entities/PaperPosition" },
+      "description": "User open paper trading positions."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/PaperTrade" },
+      "description": "User immutable paper trading execution history."
+    },
+    "/withdrawals/{requestId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "Withdrawal requests scoped by userId and reviewed by admins."
+    },
+    "/funding_records/{recordId}": {
+      "schema": { "$ref": "#/entities/FundingRecord" },
+      "description": "Funding information requests scoped by userId."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets scoped by userId."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit log records."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Platform configuration read by signed-in users and updated by admins."
+    }
+  }
+}

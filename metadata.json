@@ -1,0 +1,6 @@
+{
+  "name": "Trade with Sudarshan",
+  "description": "Premium black and gold USA market analysis, paper trading terminal, wallet tracking, and withdrawal request platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
