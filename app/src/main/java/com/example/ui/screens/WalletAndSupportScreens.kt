@@ -515,11 +515,18 @@ fun TransactionHistoryScreen(
 
 @Composable
 fun MoreHubScreen(
+    userId: String,
+    authDisplayName: String,
+    authPhotoUrl: String,
     profile: UserProfile?,
     isAdmin: Boolean,
     onNavigate: (String) -> Unit,
     onSignOut: () -> Unit
 ) {
+    val shownName = profile?.displayName?.ifBlank { authDisplayName } ?: authDisplayName.ifBlank { "Trader" }
+    val shownEmail = profile?.email.orEmpty()
+    val shownPhotoUrl = profile?.photoUrl?.ifBlank { authPhotoUrl } ?: authPhotoUrl
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(ObsidianBlack),
         contentPadding = PaddingValues(16.dp),
@@ -528,11 +535,16 @@ fun MoreHubScreen(
         item {
             GoldCard(highlighted = true, onClick = { onNavigate("profile") }) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SudarshanEmblem(size = 50.dp)
+                    ProfileAvatar(
+                        userId = userId,
+                        displayName = shownName,
+                        remotePhotoUrl = shownPhotoUrl,
+                        size = 52.dp
+                    )
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(profile?.displayName?.ifBlank { "Trader" } ?: "Trader", style = MaterialTheme.typography.titleMedium, color = IvoryText)
-                        Text(profile?.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = SilverMuted)
+                        Text(shownName, style = MaterialTheme.typography.titleMedium, color = IvoryText)
+                        Text(shownEmail, style = MaterialTheme.typography.bodySmall, color = SilverMuted)
                         Spacer(modifier = Modifier.height(4.dp))
                         StatusBadge("KYC: ${profile?.kycStatus ?: "NOT_SUBMITTED"}", statusToneForWorkflow(profile?.kycStatus ?: ""))
                     }
@@ -573,48 +585,6 @@ fun MoreHubScreen(
                 testTag = "more_signout_button"
             )
             Spacer(modifier = Modifier.height(10.dp))
-        }
-    }
-}
-
-@Composable
-fun ProfileScreen(
-    profile: UserProfile?,
-    onSaveProfile: (String, String, String) -> Unit,
-    onSignOut: () -> Unit,
-    onBack: () -> Unit
-) {
-    var displayName by remember(profile?.displayName) { mutableStateOf(profile?.displayName.orEmpty()) }
-    var phone by remember(profile?.phone) { mutableStateOf(profile?.phone.orEmpty()) }
-    var country by remember(profile?.country) { mutableStateOf(profile?.country.orEmpty()) }
-
-    Column(modifier = Modifier.fillMaxSize().background(ObsidianBlack)) {
-        GoldTopBar(title = "User Profile", subtitle = profile?.email ?: "Verified Account", onBack = onBack)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                GoldCard(highlighted = true) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KeyValueRow("Email", profile?.email ?: "-")
-                        KeyValueRow("KYC Status", profile?.kycStatus ?: "NOT_SUBMITTED", GoldBright)
-                        KeyValueRow("Real Balance", "₹${BrandConstants.formatInr(profile?.realBalanceInr ?: 0.0)}")
-                        KeyValueRow("Virtual Paper Cash", BrandConstants.formatUsd(profile?.paperCashUsd ?: BrandConstants.INITIAL_PAPER_CASH_USD))
-                    }
-                }
-            }
-            item {
-                GoldCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Edit Profile Details", style = MaterialTheme.typography.titleMedium, color = IvoryText)
-                        OutlinedTextField(value = displayName, onValueChange = { displayName = it.take(80) }, label = { Text("Display Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = outlinedGoldColors())
-                        OutlinedTextField(value = phone, onValueChange = { phone = it.take(25) }, label = { Text("Phone Number") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = outlinedGoldColors())
-                        OutlinedTextField(value = country, onValueChange = { country = it.take(60) }, label = { Text("Country") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = outlinedGoldColors())
-                        GoldPrimaryButton("Save Profile", { onSaveProfile(displayName, phone, country) }, modifier = Modifier.fillMaxWidth(), testTag = "save_profile_button")
-                    }
-                }
-            }
-            item {
-                GoldOutlinedButton("Sign Out", onSignOut, icon = Icons.AutoMirrored.Outlined.Logout, modifier = Modifier.fillMaxWidth(), testTag = "profile_signout_button")
-            }
         }
     }
 }

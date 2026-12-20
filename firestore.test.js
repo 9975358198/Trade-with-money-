@@ -85,13 +85,22 @@ test("User profile enforces realBalanceInr=0, kycStatus=NOT_SUBMITTED, and block
     })
   );
 
-  // Allowed profile & paper cash update
+  // Allowed profile & paper cash update (including valid HTTPS photoUrl)
   await assertSucceeds(
     alice.collection("users").doc(ALICE_UID).update({
       displayName: "Alice Trader",
       phone: "+919999999999",
       country: "India",
+      photoUrl: "https://lh3.googleusercontent.com/a/example-photo",
       paperCashUsd: 95000,
+      updatedAt: nowPast(),
+    })
+  );
+
+  // Reject non-HTTPS photoUrl
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      photoUrl: "content://media/external/images/123",
       updatedAt: nowPast(),
     })
   );

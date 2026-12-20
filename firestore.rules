@@ -43,6 +43,7 @@ service cloud.firestore {
              data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
              (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
              (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500 && data.photoUrl.matches('^https://.*'))) &&
              data.kycStatus in ['NOT_SUBMITTED', 'PENDING', 'VERIFIED'] &&
              data.paperCashUsd is number && data.paperCashUsd >= 0 && data.paperCashUsd <= 100000000 &&
              data.realBalanceInr is number && data.realBalanceInr >= 0 && data.realBalanceInr <= 100000000 &&
@@ -151,7 +152,7 @@ service cloud.firestore {
                        isValidUserProfile(incoming()) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'displayName', 'email', 'kycStatus', 'paperCashUsd', 'realBalanceInr', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'country', 'kycStatus', 'paperCashUsd', 'realBalanceInr', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'country', 'photoUrl', 'kycStatus', 'paperCashUsd', 'realBalanceInr', 'createdAt', 'updatedAt']) &&
                        incoming().kycStatus == 'NOT_SUBMITTED' &&
                        incoming().realBalanceInr == 0 &&
                        incoming().paperCashUsd == 100000;
@@ -165,9 +166,9 @@ service cloud.firestore {
                          (isOwner(userId) &&
                            incoming().realBalanceInr == existing().realBalanceInr &&
                            incoming().kycStatus == existing().kycStatus &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'country', 'paperCashUsd', 'updatedAt'])) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'country', 'photoUrl', 'paperCashUsd', 'updatedAt'])) ||
                          (isAdmin() &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['kycStatus', 'realBalanceInr', 'displayName', 'phone', 'country', 'updatedAt']))
+                           incoming().diff(existing()).affectedKeys().hasOnly(['kycStatus', 'realBalanceInr', 'displayName', 'phone', 'country', 'photoUrl', 'updatedAt']))
                        );
 
       allow delete: if false;

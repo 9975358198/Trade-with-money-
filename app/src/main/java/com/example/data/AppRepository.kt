@@ -79,7 +79,8 @@ class AppRepository(
     suspend fun ensureUserProfile(
         userId: String,
         displayName: String,
-        email: String
+        email: String,
+        photoUrl: String = ""
     ): Result<Unit> {
         val path = "users/$userId"
         return try {
@@ -87,6 +88,7 @@ class AppRepository(
             check(uid == userId) { "Authenticated user mismatch." }
             val ref = db.collection("users").document(uid)
             val snap = ref.get().await()
+            val safePhoto = photoUrl.trim().take(500).takeIf { it.startsWith("https://") }
             if (!snap.exists()) {
                 val safeName = displayName.trim().ifBlank { "Sudarshan Trader" }.take(80)
                 val safeEmail = email.trim().ifBlank { "unknown@example.com" }.take(120)
@@ -94,13 +96,21 @@ class AppRepository(
                     "userId" to uid,
                     "displayName" to safeName,
                     "email" to safeEmail,
+                    "photoUrl" to safePhoto,
                     "kycStatus" to "NOT_SUBMITTED",
                     "paperCashUsd" to BrandConstants.INITIAL_PAPER_CASH_USD,
                     "realBalanceInr" to 0.0,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
+                ).filterValues { it != null }
                 ref.set(payload).await()
+            } else if (safePhoto != null && snap.getString("photoUrl").isNullOrBlank()) {
+                ref.update(
+                    mapOf(
+                        "photoUrl" to safePhoto,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -121,9 +131,20 @@ class AppRepository(
             val uid = requireUserId()
             path = "users/$uid"
             val trimmedName = displayName.trim()
-            require(trimmedName.length in 1..80) { "Display name must be 1 to 80 characters." }
-            val trimmedPhone = phone.trim().take(25)
-            val trimmedCountry = country.trim().take(60)
+            require(trimmedName.length in 2..80) { "Display name must be 2 to 80 characters." }
+            val trimmedPhone = phone.trim()
+            if (trimmedPhone.isNotEmpty()) {
+                val digitsOnly = trimmedPhone.filter { it.isDigit() }
+                require(
+                    trimmedPhone.length <= 25 &&
+                        digitsOnly.length in 7..15 &&
+                        trimmedPhone.matches(Regex("^[+]?[0-9\\s\\-()]+$"))
+                ) {
+                    "Enter a valid phone number (7–15 digits, optional + code)."
+                }
+            }
+            val trimmedCountry = country.trim()
+            require(trimmedCountry.length <= 60) { "Country must be 60 characters or fewer." }
             val updates = mapOf(
                 "displayName" to trimmedName,
                 "phone" to trimmedPhone,

@@ -28,11 +28,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+sealed interface ProfileSaveState {
+    data object Idle : ProfileSaveState
+    data object Saving : ProfileSaveState
+    data class Success(val message: String) : ProfileSaveState
+    data class Error(val message: String) : ProfileSaveState
+}
+
 class AppViewModel(
     private val repository: AppRepository,
     val currentUserId: String,
     val currentUserEmail: String,
     val currentUserDisplayName: String,
+    val currentUserPhotoUrl: String,
     val emailVerified: Boolean
 ) : ViewModel() {
 
@@ -105,15 +113,29 @@ class AppViewModel(
         repository.observeAuditLogsAdmin(currentUserId).toUiStateFlow("Unable to load audit logs.")
     }
 
+    private val _profileSaveState = MutableStateFlow<ProfileSaveState>(ProfileSaveState.Idle)
+    val profileSaveState: StateFlow<ProfileSaveState> = _profileSaveState.asStateFlow()
+
     init {
+        retryEnsureProfile()
+    }
+
+    fun retryEnsureProfile() {
         viewModelScope.launch {
             repository.ensureUserProfile(
                 userId = currentUserId,
                 displayName = currentUserDisplayName,
-                email = currentUserEmail
-            )
+                email = currentUserEmail,
+                photoUrl = currentUserPhotoUrl
+            ).onFailure { err ->
+                _snackbarMessage.value = err.localizedMessage ?: "Unable to sync profile."
+            }
             _isAdmin.value = repository.checkIsAdmin(currentUserId, currentUserEmail, emailVerified)
         }
+    }
+
+    fun resetProfileSaveState() {
+        _profileSaveState.value = ProfileSaveState.Idle
     }
 
     fun selectSymbol(symbol: String) {
@@ -175,10 +197,19 @@ class AppViewModel(
     }
 
     fun updateUserProfile(displayName: String, phone: String, country: String) {
+        if (_profileSaveState.value is ProfileSaveState.Saving) return
+        _profileSaveState.value = ProfileSaveState.Saving
         viewModelScope.launch {
             repository.updateProfile(displayName, phone, country)
-                .onSuccess { _snackbarMessage.value = "Profile updated" }
-                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Could not update profile" }
+                .onSuccess {
+                    _profileSaveState.value = ProfileSaveState.Success("Profile saved to Cloud Firestore.")
+                    _snackbarMessage.value = "Profile updated"
+                }
+                .onFailure { err ->
+                    val message = err.localizedMessage ?: "Could not update profile."
+                    _profileSaveState.value = ProfileSaveState.Error(message)
+                    _snackbarMessage.value = message
+                }
         }
     }
 

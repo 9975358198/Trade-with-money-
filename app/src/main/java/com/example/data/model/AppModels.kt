@@ -15,6 +15,7 @@ data class UserProfile(
     val email: String = "",
     val phone: String = "",
     val country: String = "",
+    val photoUrl: String = "",
     val kycStatus: String = "NOT_SUBMITTED",
     val paperCashUsd: Double = 100000.0,
     val realBalanceInr: Double = 0.0,

@@ -10,6 +10,7 @@
         "email": { "type": "string", "description": "Verified Google account email." },
         "phone": { "type": "string", "description": "Optional contact phone number." },
         "country": { "type": "string", "description": "Optional country name." },
+        "photoUrl": { "type": "string", "description": "Optional HTTPS profile photo URL synced from Google Sign-In." },
         "kycStatus": { "type": "string", "enum": ["NOT_SUBMITTED", "PENDING", "VERIFIED"] },
         "paperCashUsd": { "type": "number", "description": "Virtual paper trading cash in USD." },
         "realBalanceInr": { "type": "number", "description": "Confirmed real balance in INR (server/admin managed only)." },

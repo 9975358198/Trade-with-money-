@@ -134,6 +134,7 @@ fun AppNavigation() {
                 uid = user.uid,
                 email = user.email.orEmpty(),
                 displayName = user.displayName ?: "Sudarshan Trader",
+                photoUrl = user.photoUrl?.toString().orEmpty(),
                 emailVerified = user.isEmailVerified
             )
         }
@@ -145,6 +146,7 @@ private fun AuthenticatedShell(
     uid: String,
     email: String,
     displayName: String,
+    photoUrl: String,
     emailVerified: Boolean
 ) {
     val context = LocalContext.current
@@ -162,6 +164,7 @@ private fun AuthenticatedShell(
                     currentUserId = uid,
                     currentUserEmail = email,
                     currentUserDisplayName = displayName,
+                    currentUserPhotoUrl = photoUrl,
                     emailVerified = emailVerified
                 )
             }
@@ -174,6 +177,7 @@ private fun AuthenticatedShell(
     val showMainChrome = currentRoute in mainTabs.map { it.route }
 
     val profileState by viewModel.userProfile.collectAsStateWithLifecycle()
+    val profileSaveState by viewModel.profileSaveState.collectAsStateWithLifecycle()
     val watchlistState by viewModel.watchlist.collectAsStateWithLifecycle()
     val positionsState by viewModel.positions.collectAsStateWithLifecycle()
     val tradesState by viewModel.trades.collectAsStateWithLifecycle()
@@ -426,6 +430,9 @@ private fun AuthenticatedShell(
                         }
                         composable("more") {
                             MoreHubScreen(
+                                userId = uid,
+                                authDisplayName = displayName,
+                                authPhotoUrl = photoUrl,
                                 profile = profile,
                                 isAdmin = isAdmin,
                                 onNavigate = { navController.navigate(it) },
@@ -434,8 +441,16 @@ private fun AuthenticatedShell(
                         }
                         composable("profile") {
                             ProfileScreen(
-                                profile = profile,
+                                userId = uid,
+                                authEmail = email,
+                                authDisplayName = displayName,
+                                authPhotoUrl = photoUrl,
+                                emailVerified = emailVerified,
+                                profileState = profileState,
+                                saveState = profileSaveState,
                                 onSaveProfile = { name, phone, country -> viewModel.updateUserProfile(name, phone, country) },
+                                onResetSaveState = { viewModel.resetProfileSaveState() },
+                                onRetryLoad = { viewModel.retryEnsureProfile() },
                                 onSignOut = ::handleSignOut,
                                 onBack = { navController.popBackStack() }
                             )
